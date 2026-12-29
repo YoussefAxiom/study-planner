@@ -1,0 +1,180 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../assets/core.js');
+
+// الثلاثاء 29 ديسمبر 2026
+const NOW = new Date(2026, 11, 29, 18, 0, 0);
+const MORNING = new Date(2026, 11, 29, 9, 0, 0);
+
+function at(now, days, hour, minute) {
+  const d = new Date(now.getTime());
+  d.setDate(d.getDate() + days);
+  d.setHours(hour == null ? 12 : hour, minute || 0, 0, 0);
+  return d.toISOString();
+}
+
+function item(overrides) {
+  return Object.assign({
+    id: 'i1',
+    title: 'واجب',
+    courseId: 'c1',
+    type: 'assignment',
+    dueAt: at(NOW, 3, 23, 59),
+    notes: '',
+    done: false,
+    doneAt: null,
+    createdAt: at(NOW, -1, 12, 0)
+  }, overrides || {});
+}
+
+const COURSES = [{ id: 'c1', name: 'برمجة' }, { id: 'c2', name: 'تفاضل' }];
+
+test('validateItem يرفض البيانات الناقصة ويقبل الصح', () => {
+  assert.equal(C.validateItem(item(), COURSES).ok, true);
+
+  const bad = C.validateItem({ title: '', courseId: '', type: 'nope', dueAt: 'مش تاريخ' }, COURSES);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.errors.length, 4);
+});
+
+test('validateItem يرفض كورس مش موجود', () => {
+  const res = C.validateItem(item({ courseId: 'c9' }), COURSES);
+  assert.equal(res.ok, false);
+  assert.ok(res.errors.includes('الكورس مش موجود'));
+});
+
+test('الامتحان أهم من الواجب لما الميعاد واحد', () => {
+  const exam = item({ id: 'i1', type: 'exam' });
+  const assignment = item({ id: 'i2', type: 'assignment' });
+  assert.ok(C.priorityScore(exam, NOW) > C.priorityScore(assignment, NOW));
+});
+
+test('الموعد المتأخر أعلى أولوية من القريب غير المتأخر', () => {
+  const late = item({ id: 'i1', dueAt: at(NOW, -2, 12, 0) });
+  const soon = item({ id: 'i2', dueAt: at(NOW, 1, 12, 0) });
+  assert.ok(C.priorityScore(late, NOW) > C.priorityScore(soon, NOW));
+});
+
+test('الموعد المخلص أولويته أقل من أي حاجة مفتوحة', () => {
+  assert.equal(C.priorityScore(item({ done: true }), NOW), -1);
+});
+
+test('statusOf يفرق بين متأخر / النهاردة / قريب / بعدين / مخلص', () => {
+  assert.equal(C.statusOf(item({ dueAt: at(NOW, -1, 10) }), NOW), 'overdue');
+  assert.equal(C.statusOf(item({ dueAt: at(NOW, 0, 23) }), NOW), 'today');
+  assert.equal(C.statusOf(item({ dueAt: at(NOW, 2, 10) }), NOW), 'soon');
+  assert.equal(C.statusOf(item({ dueAt: at(NOW, 9, 10) }), NOW), 'later');
+  assert.equal(C.statusOf(item({ done: true }), NOW), 'done');
+});
+
+test('dueToday و upcoming و overdue بيفلتروا صح', () => {
+  const items = [
+    item({ id: 'a', dueAt: at(NOW, -1, 9) }),
+    item({ id: 'b', dueAt: at(NOW, 0, 21) }),
+    item({ id: 'c', dueAt: at(NOW, 2, 9) }),
+    item({ id: 'd', dueAt: at(NOW, 12, 9) }),
+    item({ id: 'e', dueAt: at(NOW, 0, 8), done: true })
+  ];
+  assert.deepEqual(C.overdue(items, NOW).map(i => i.id), ['a']);
+  assert.deepEqual(C.dueToday(items, NOW).map(i => i.id), ['b']);
+  assert.deepEqual(C.upcoming(items, NOW, 3).map(i => i.id), ['c']);
+  assert.deepEqual(C.sortByDue(items).map(i => i.id), ['a', 'e', 'b', 'c', 'd']);
+});
+
+test('الخطة اليومية بتملا الشباك الزمني وتلف على المواعيد', () => {
+  const items = [
+    item({ id: 'i1', type: 'exam', dueAt: at(MORNING, 4, 9) }),
+    item({ id: 'i2', type: 'assignment', dueAt: at(MORNING, 1, 23) })
+  ];
+  const plan = C.buildDailyPlan(items, MORNING, { startHour: 16, endHour: 22, sessionMinutes: 50, breakMinutes: 10 });
+  assert.equal(plan.blocks.length, 6);
+  assert.equal(plan.blocks[0].startLabel, '16:00');
+  assert.equal(plan.blocks[0].endLabel, '16:50');
+  assert.equal(plan.blocks[1].startLabel, '17:00');
+  assert.equal(plan.totalMinutes, 300);
+  assert.equal(plan.blocks[0].itemId, plan.blocks[2].itemId);
+  assert.notEqual(plan.blocks[0].itemId, plan.blocks[1].itemId);
+});
+
+test('الخطة بتبدأ من الوقت الحالي لو الشباك بدأ قبله', () => {
+  const plan = C.buildDailyPlan([item({ dueAt: at(NOW, 1, 9) })], NOW, { startHour: 16, endHour: 22 });
+  assert.equal(plan.blocks[0].startLabel, '18:00');
+});
+
+test('الخطة بتقفل لما يكون الوقت عدى آخر الشباك', () => {
+  const late = new Date(2026, 11, 29, 23, 30, 0);
+  const plan = C.buildDailyPlan([item({ dueAt: at(late, 1, 9) })], late, { startHour: 16, endHour: 22 });
+  assert.equal(plan.blocks.length, 0);
+  assert.equal(plan.windowClosed, true);
+});
+
+test('الخطة فاضية لو مفيش مواعيد مفتوحة', () => {
+  const plan = C.buildDailyPlan([item({ done: true })], MORNING, {});
+  assert.equal(plan.blocks.length, 0);
+  assert.equal(plan.unscheduled, 0);
+});
+
+test('الخطة بتستبعد المواعيد البعيدة عن الأفق', () => {
+  const plan = C.buildDailyPlan([item({ dueAt: at(MORNING, 40, 9) })], MORNING, { horizonDays: 14 });
+  assert.equal(plan.blocks.length, 0);
+});
+
+test('humanizeRemaining بتكتب عربي مفهوم', () => {
+  assert.equal(C.humanizeRemaining(3 * C.DAY), 'باقي 3 أيام');
+  assert.equal(C.humanizeRemaining(2 * C.HOUR), 'باقي ساعتين');
+  assert.equal(C.humanizeRemaining(45 * C.MINUTE), 'باقي 45 دقيقة');
+  assert.equal(C.humanizeRemaining(-1 * C.DAY), 'متأخر يوم');
+  assert.equal(C.humanizeRemaining(1 * C.DAY), 'باقي يوم');
+});
+
+test('تنسيق التاريخ عربي وثابت', () => {
+  assert.equal(C.formatDateAr(new Date(2026, 11, 29, 10, 0, 0)), 'الثلاثاء 29 ديسمبر 2026');
+  assert.equal(C.formatTime(new Date(2026, 11, 29, 9, 5, 0)), '09:05');
+});
+
+test('computeStats بيعد صح', () => {
+  const items = [
+    item({ id: 'a', dueAt: at(NOW, -1, 9) }),
+    item({ id: 'b', dueAt: at(NOW, 0, 21) }),
+    item({ id: 'c', done: true, dueAt: at(NOW, 5, 9) })
+  ];
+  const stats = C.computeStats(items, NOW);
+  assert.equal(stats.total, 3);
+  assert.equal(stats.open, 2);
+  assert.equal(stats.done, 1);
+  assert.equal(stats.overdue, 1);
+  assert.equal(stats.today, 1);
+  assert.equal(stats.next.id, 'b');
+});
+
+test('migrateState بيرجع null للمدخلات الغلط وبيصلح الناقص', () => {
+  assert.equal(C.migrateState(null), null);
+  assert.equal(C.migrateState(''), null);
+  assert.equal(C.migrateState('{'), null);
+  assert.equal(C.migrateState({ courses: 'x', items: [] }), null);
+
+  const state = C.migrateState(JSON.stringify({
+    courses: [{ id: 'c1', name: 'برمجة' }],
+    items: [{ id: 'i1', title: 'واجب', courseId: 'c1', type: 'weird', dueAt: at(NOW, 2, 9) }]
+  }));
+  assert.equal(state.items.length, 1);
+  assert.equal(state.items[0].type, 'other');
+  assert.equal(state.settings.startHour, 16);
+  assert.deepEqual(state.notified, {});
+});
+
+test('البيانات التجريبية سليمة وكل مواعيدها على كورسات موجودة', () => {
+  const sample = C.sampleState(NOW);
+  assert.ok(sample.courses.length >= 3);
+  assert.ok(sample.items.length >= 4);
+  sample.items.forEach((row) => {
+    assert.equal(C.validateItem(row, sample.courses).ok, true, row.title);
+  });
+});
+
+test('nextId بيكمل من آخر رقم', () => {
+  assert.equal(C.nextId([], 'i'), 'i1');
+  assert.equal(C.nextId([{ id: 'i1' }, { id: 'i7' }], 'i'), 'i8');
+});

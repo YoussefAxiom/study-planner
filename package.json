@@ -1,0 +1,18 @@
+{
+  "name": "khatty-study-planner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "خطّتي — أداة ويب عربية لطلبة الكليات المصرية لتنظيم مواعيد الدراسة والواجبات والامتحانات",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/smoke.test.js",
+    "serve": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "study-planner",
+    "arabic",
+    "rtl",
+    "localstorage",
+    "students"
+  ],
+  "license": "MIT"
+}

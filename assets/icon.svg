@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="خطّتي">
+  <rect width="64" height="64" rx="14" fill="#0f766e"/>
+  <rect x="14" y="18" width="36" height="32" rx="6" fill="#ffffff" opacity="0.94"/>
+  <rect x="14" y="18" width="36" height="9" rx="6" fill="#134e4a"/>
+  <circle cx="24" cy="35" r="3" fill="#0f766e"/>
+  <circle cx="34" cy="35" r="3" fill="#0f766e"/>
+  <circle cx="44" cy="35" r="3" fill="#0f766e"/>
+  <circle cx="24" cy="44" r="3" fill="#99f6e4"/>
+  <circle cx="34" cy="44" r="3" fill="#99f6e4"/>
+</svg>
