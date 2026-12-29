@@ -537,30 +537,16 @@
 
   function checkReminders() {
     if (!state.settings.reminders || !notificationsOn()) return;
-    var now = new Date();
-    var changed = false;
-    state.items.forEach(function (item) {
-      if (item.done) return;
-      var ms = new Date(item.dueAt).getTime() - now.getTime();
-      if (ms > 24 * C.HOUR || ms < -C.HOUR) return;
-      var marks = [
-        { key: 'd1', at: 24 * C.HOUR, text: 'باقي يوم' },
-        { key: 'h6', at: 6 * C.HOUR, text: 'باقي 6 ساعات' },
-        { key: 'h1', at: C.HOUR, text: 'باقي ساعة' },
-        { key: 'now', at: 0, text: 'الميعاد جه' }
-      ];
-      marks.forEach(function (mark) {
-        if (ms > mark.at) return;
-        var key = item.id + ':' + mark.key;
-        if (state.notified[key]) return;
-        state.notified[key] = true;
-        changed = true;
-        try {
-          new window.Notification('خطّتي: ' + item.title, { body: mark.text + ' · ' + C.formatDateTimeAr(item.dueAt) });
-        } catch (err) { /* المتصفح رفض يعرض التنبيه */ }
+    var result = C.runReminders(state.items, new Date(), state.notified, function (reminder) {
+      new window.Notification('خطّتي: ' + reminder.title, {
+        body: reminder.text + ' · ' + C.formatDateTimeAr(reminder.dueAt)
       });
+      return true;
     });
-    if (changed) persist(state);
+    if (result.sent.length) {
+      state.notified = result.notified;
+      persist(state);
+    }
   }
 
   document.addEventListener('click', function (event) {

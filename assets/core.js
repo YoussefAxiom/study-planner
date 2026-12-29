@@ -202,6 +202,55 @@
     }
   }
 
+  // عتبات التنبيه: مرتبة تصاعديًا، وبنختار أقرب عتبة اتحطيت (الأصغر اللي المتبقي بيدخلها)
+  var REMINDER_STEPS = [
+    { key: 'now', at: 0 },
+    { key: 'h1', at: HOUR },
+    { key: 'h6', at: 6 * HOUR },
+    { key: 'd1', at: 24 * HOUR }
+  ];
+
+  function reminderFor(item, now) {
+    if (!item || item.done || !isDated(item)) return null;
+    var ms = new Date(item.dueAt).getTime() - now.getTime();
+    if (ms < -HOUR || ms > 24 * HOUR) return null;
+    var step = null;
+    for (var i = 0; i < REMINDER_STEPS.length; i++) {
+      if (ms <= REMINDER_STEPS[i].at) { step = REMINDER_STEPS[i]; break; }
+    }
+    if (!step) return null;
+    var text;
+    if (step.key === 'now') text = ms < 0 ? 'فات ميعاده' : 'الميعاد جه';
+    else text = humanizeRemaining(ms);
+    return {
+      itemId: item.id,
+      title: item.title,
+      key: item.id + ':' + step.key,
+      step: step.key,
+      text: text,
+      dueAt: item.dueAt
+    };
+  }
+
+  function dueReminders(items, now, notified) {
+    var seen = notified || {};
+    return (items || [])
+      .map(function (i) { return reminderFor(i, now); })
+      .filter(function (r) { return r && !seen[r.key]; });
+  }
+
+  function runReminders(items, now, notified, notify) {
+    var next = Object.assign({}, notified || {});
+    var due = dueReminders(items, now, next);
+    var sent = [];
+    due.forEach(function (r) {
+      var ok = false;
+      try { ok = notify(r) !== false; } catch (err) { ok = false; }
+      if (ok) { next[r.key] = true; sent.push(r.key); }
+    });
+    return { notified: next, sent: sent, failed: due.length - sent.length };
+  }
+
   function buildDailyPlan(items, now, options) {
     var opts = Object.assign({
       startHour: 16,
@@ -454,6 +503,10 @@
     actionFor: actionFor,
     durationLabel: durationLabel,
     buildDailyPlan: buildDailyPlan,
+    REMINDER_STEPS: REMINDER_STEPS,
+    reminderFor: reminderFor,
+    dueReminders: dueReminders,
+    runReminders: runReminders,
     nextId: nextId,
     normalizeProfile: normalizeProfile,
     defaultSettings: defaultSettings,

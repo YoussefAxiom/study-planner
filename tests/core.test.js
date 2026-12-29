@@ -280,3 +280,52 @@ test('عنصر من غير تاريخ بيفضل موجود بعد الاستي�
   assert.equal(back.items.length, 1);
   assert.equal(back.items[0].dueAt, '');
 });
+
+test('تنبيه واحد بس لأقرب عتبة، والتسمية بالمتبقي الحقيقي', () => {
+  const inHourAndHalf = item({ id: 'a', dueAt: new Date(NOW.getTime() + 1.5 * C.HOUR).toISOString() });
+  const due = C.dueReminders([inHourAndHalf], NOW, {});
+  assert.equal(due.length, 1);
+  assert.equal(due[0].step, 'h6');
+  assert.equal(due[0].text, 'باقي ساعة');
+
+  const in20h = item({ id: 'b', dueAt: new Date(NOW.getTime() + 20 * C.HOUR).toISOString() });
+  const due20 = C.dueReminders([in20h], NOW, {});
+  assert.equal(due20.length, 1);
+  assert.equal(due20[0].step, 'd1');
+  assert.equal(due20[0].text, 'باقي 20 ساعة');
+
+  const in30m = item({ id: 'c', dueAt: new Date(NOW.getTime() + 30 * C.MINUTE).toISOString() });
+  assert.equal(C.dueReminders([in30m], NOW, {})[0].step, 'h1');
+  assert.equal(C.dueReminders([in30m], NOW, {})[0].text, 'باقي 30 دقيقة');
+});
+
+test('التنبيه بييجي مرة واحدة وبيتقفل بعد كده', () => {
+  const soon = item({ id: 'a', dueAt: new Date(NOW.getTime() + 2 * C.HOUR).toISOString() });
+  assert.equal(C.dueReminders([soon], NOW, {}).length, 1);
+  assert.equal(C.dueReminders([soon], NOW, { 'a:h6': true }).length, 0);
+});
+
+test('التنبيه مابيتسجلش لو العرض فشل، وبيتعاود تاني', () => {
+  const soon = item({ id: 'a', dueAt: new Date(NOW.getTime() + 2 * C.HOUR).toISOString() });
+  const failed = C.runReminders([soon], NOW, {}, function () { throw new Error('المتصفح رفض'); });
+  assert.equal(failed.sent.length, 0);
+  assert.equal(failed.failed, 1);
+  assert.deepEqual(failed.notified, {});
+
+  const ok = C.runReminders([soon], NOW, failed.notified, function () { return true; });
+  assert.equal(ok.sent.length, 1);
+  assert.equal(ok.notified['a:h6'], true);
+});
+
+test('مفيش تنبيه لعنصر متأخر أكتر من ساعة أو بعيد أو مخلص أو من غير تاريخ', () => {
+  const old = item({ id: 'a', dueAt: new Date(NOW.getTime() - 3 * C.HOUR).toISOString() });
+  const far = item({ id: 'b', dueAt: new Date(NOW.getTime() + 30 * C.HOUR).toISOString() });
+  const done = item({ id: 'c', dueAt: new Date(NOW.getTime() + C.HOUR).toISOString(), done: true });
+  const noDate = item({ id: 'd', dueAt: '' });
+  assert.equal(C.dueReminders([old, far, done, noDate], NOW, {}).length, 0);
+
+  const justLate = item({ id: 'e', dueAt: new Date(NOW.getTime() - 30 * C.MINUTE).toISOString() });
+  const late = C.dueReminders([justLate], NOW, {});
+  assert.equal(late.length, 1);
+  assert.equal(late[0].text, 'فات ميعاده');
+});
