@@ -132,7 +132,7 @@ test('humanizeRemaining بتكتب عربي مفهوم', () => {
   assert.equal(C.humanizeRemaining(3 * C.DAY), 'باقي 3 أيام');
   assert.equal(C.humanizeRemaining(2 * C.HOUR), 'باقي ساعتين');
   assert.equal(C.humanizeRemaining(45 * C.MINUTE), 'باقي 45 دقيقة');
-  assert.equal(C.humanizeRemaining(-1 * C.DAY), 'متأخر يوم');
+  assert.equal(C.humanizeRemaining(-1 * C.DAY), 'فات يوم');
   assert.equal(C.humanizeRemaining(1 * C.DAY), 'باقي يوم');
 });
 
@@ -184,4 +184,16 @@ test('البيانات التجريبية سليمة وكل مواعيدها ع�
 test('nextId بيكمل من آخر رقم', () => {
   assert.equal(C.nextId([], 'i'), 'i1');
   assert.equal(C.nextId([{ id: 'i1' }, { id: 'i7' }], 'i'), 'i8');
+});
+
+test('durationLabel بتكتب المدة بالعربي الصح', () => {
+  assert.equal(C.durationLabel(45), '45 دقيقة');
+  assert.equal(C.durationLabel(60), 'ساعة واحدة');
+  assert.equal(C.durationLabel(120), 'ساعتين');
+  assert.equal(C.durationLabel(240), '4 ساعات');
+  assert.equal(C.durationLabel(102), '1.7 ساعة');
+});
+
+test('نص الجلسة للامتحان مكتوب صح', () => {
+  assert.equal(C.actionFor(item({ type: 'exam', dueAt: at(NOW, 5, 9) }), NOW), 'مراجعة للامتحان');
 });

@@ -118,14 +118,17 @@
     }
 
     if (late.length) {
-      html += '<div class="banner danger">عندك ' + late.length + ' موعد فات ميعاده. ابدأ بيهم.</div>';
+      html += '<div class="banner danger">' + (late.length === 1
+        ? 'عندك موعد واحد فات ميعاده. ابدأ بيه.'
+        : (late.length === 2 ? 'عندك موعدين فات ميعادهم. ابدأ بيهم.'
+          : 'عندك ' + late.length + ' مواعيد فاتت. ابدأ بيهم.')) + '</div>';
     }
 
     if (alerts.length) {
       html += '<section class="section"><div class="section-head"><h2>تنبيهات قريبة</h2></div>' +
         alerts.map(function (item) {
           var ms = new Date(item.dueAt).getTime() - now.getTime();
-          return '<div class="banner warn">' + esc(item.title) + ' — ' + esc(C.humanizeRemaining(ms)) + '</div>';
+          return '<div class="banner warn">' + esc(item.title) + ' · ' + esc(C.humanizeRemaining(ms)) + '</div>';
         }).join('') + '</section>';
     }
 
@@ -134,7 +137,7 @@
           '<button class="btn small ghost" data-action="tab" data-id="plan">الخطة كاملة</button></div>' +
         (plan.blocks.length
           ? plan.blocks.slice(0, 3).map(planBlock).join('') +
-            (plan.blocks.length > 3 ? '<p class="muted">و' + (plan.blocks.length - 3) + ' جلسات كمان في تبويب الخطة.</p>' : '')
+            (plan.blocks.length > 3 ? '<p class="muted">و' + C.plural(plan.blocks.length - 3, ['جلسة', 'جلستين', 'جلسات', 'جلسة']) + ' كمان في تبويب الخطة.</p>' : '')
           : '<div class="card empty">' + (plan.windowClosed
               ? 'وقت المذاكرة النهاردة خلص (' + state.settings.startHour + ':00 – ' + state.settings.endHour + ':00). تقدر تعدّل المواعيد من تبويب الخطة.'
               : 'مفيش مواعيد قريبة. ضيف واجب أو امتحان وهتلاقي خطة هنا.') + '</div>') +
@@ -153,7 +156,7 @@
           : '<div class="card empty">مفيش حاجة في التلات أيام الجاية.</div>') +
       '</section>';
 
-    html += '<p class="footer-note">البيانات على جهازك بس — مفيش سيرفر ومفيش حساب.</p>';
+    html += '<p class="footer-note">البيانات على جهازك بس، مفيش سيرفر ومفيش حساب.</p>';
     return html;
   }
 
@@ -212,7 +215,7 @@
     return '<section class="hero">' +
         '<div class="hero-row"><h1>المواعيد</h1>' +
           '<button class="btn small" data-action="open-form">+ موعد</button></div>' +
-        '<p class="muted">' + state.items.length + ' موعد مسجل · ' + C.openItems(state.items).length + ' مفتوح</p>' +
+        '<p class="muted">' + C.plural(state.items.length, ['موعد مسجل', 'موعدين مسجلين', 'مواعيد مسجلة', 'موعد مسجل']) + ' · ' + C.openItems(state.items).length + ' مفتوح</p>' +
       '</section>' +
       (ui.form ? '<section class="section">' + itemForm() + '</section>' : '') +
       '<section class="section">' +
@@ -227,7 +230,6 @@
 
   function planView(now) {
     var plan = C.buildDailyPlan(state.items, now, state.settings);
-    var hours = Math.round(plan.totalMinutes / 60 * 10) / 10;
     return '<section class="hero">' +
         '<div class="hero-row"><h1>خطة النهاردة</h1><span class="badge">' + C.formatDateAr(now, false) + '</span></div>' +
         '<p class="muted">الجلسات مرتبة حسب أقرب ميعاد وأهميته. عدّل وقت المذاكرة تحت.</p>' +
@@ -237,7 +239,7 @@
           ? '<div class="banner info">وقت المذاكرة النهاردة خلص (' + state.settings.startHour + ':00 – ' + state.settings.endHour + ':00). تعدّل المواعيد من تحت.</div>'
           : (plan.blocks.length
               ? plan.blocks.map(planBlock).join('') +
-                '<p class="muted">إجمالي ' + hours + ' ساعة · ' + plan.blocks.length + ' جلسة' +
+                '<p class="muted">إجمالي ' + C.durationLabel(plan.totalMinutes) + ' · ' + C.plural(plan.blocks.length, ['جلسة واحدة', 'جلستين', 'جلسات', 'جلسة']) +
                 (plan.unscheduled ? ' · ' + plan.unscheduled + ' موعد مش لاحق ياخد جلسة النهاردة' : '') + '</p>'
               : '<div class="card empty">مفيش مواعيد في المدى القريب، فمفيش خطة.</div>')) +
       '</section>' +
@@ -250,7 +252,7 @@
           '</div>' +
           '<div class="row-2">' +
             '<label>طول الجلسة (دقيقة)<input name="sessionMinutes" type="number" min="20" max="120" step="5" value="' + state.settings.sessionMinutes + '"></label>' +
-            '<label>عدد أيام الأفق<input name="horizonDays" type="number" min="1" max="60" value="' + state.settings.horizonDays + '"></label>' +
+            '<label>مدى الخطة (أيام)<input name="horizonDays" type="number" min="1" max="60" value="' + state.settings.horizonDays + '"></label>' +
           '</div>' +
           '<button class="btn" type="button" data-action="save-settings">حفظ الإعدادات</button>' +
         '</form>' +
@@ -263,7 +265,7 @@
       return '<div class="course-row">' +
           '<div><strong>' + esc(c.name) + '</strong>' +
             (c.teacher ? '<p class="muted">' + esc(c.teacher) + '</p>' : '') +
-            '<p class="muted">' + open + ' موعد مفتوح</p></div>' +
+            '<p class="muted">' + C.plural(open, ['موعد مفتوح', 'موعدين مفتوحين', 'مواعيد مفتوحة', 'موعد مفتوح']) + '</p></div>' +
           '<button class="btn small danger" data-action="delete-course" data-id="' + esc(c.id) + '">حذف</button>' +
         '</div>';
     }).join('');
@@ -419,7 +421,7 @@
     reader.onload = function () {
       var next = C.migrateState(String(reader.result || ''));
       if (!next) { toast('الملف مش نسخة صحيحة'); return; }
-      if (!window.confirm('هيتم استبدال البيانات الحالية بـ ' + next.items.length + ' موعد و' + next.courses.length + ' كورس. نكمل؟')) return;
+      if (!window.confirm('هيتم استبدال البيانات الحالية بـ ' + C.plural(next.items.length, ['موعد', 'موعدين', 'مواعيد', 'موعد']) + ' و' + C.plural(next.courses.length, ['كورس', 'كورسين', 'كورسات', 'كورس']) + '. نكمل؟')) return;
       state = next;
       commit();
       toast('البيانات اتحملت');
@@ -457,7 +459,7 @@
         state.notified[key] = true;
         changed = true;
         try {
-          new window.Notification('خطّتي — ' + item.title, { body: mark.text + ' · ' + C.formatDateTimeAr(item.dueAt) });
+          new window.Notification('خطّتي: ' + item.title, { body: mark.text + ' · ' + C.formatDateTimeAr(item.dueAt) });
         } catch (err) { /* المتصفح رفض يعرض التنبيه */ }
       });
     });
@@ -507,7 +509,7 @@
       var course = state.courses.filter(function (c) { return c.id === id; })[0];
       if (!course) return;
       var used = state.items.filter(function (i) { return i.courseId === id; }).length;
-      if (!window.confirm(used ? 'الكورس ده عليه ' + used + ' موعد. تحذفه وتسيب المواعيد من غير كورس؟' : 'تحذف الكورس؟')) return;
+      if (!window.confirm(used ? 'الكورس ده عليه ' + C.plural(used, ['موعد', 'موعدين', 'مواعيد', 'موعد']) + '. تحذفه وتسيب المواعيد من غير كورس؟' : 'تحذف الكورس؟')) return;
       state.courses = state.courses.filter(function (c) { return c.id !== id; });
       if (ui.course === id) ui.course = 'all';
       commit();
@@ -530,6 +532,14 @@
     if (target && target.id === 'import-input') { importData(target.files && target.files[0]); return; }
     if (target && target.getAttribute('data-action') === 'filter-course') {
       ui.course = target.value;
+      render();
+    }
+  });
+
+  window.addEventListener('hashchange', function () {
+    var next = (window.location.hash || '').replace('#', '');
+    if (TABS.indexOf(next) !== -1 && next !== ui.tab) {
+      ui.tab = next;
       render();
     }
   });

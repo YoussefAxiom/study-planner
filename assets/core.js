@@ -59,7 +59,7 @@
     } else {
       text = days + ' يوم';
     }
-    return (late ? 'متأخر ' : 'باقي ') + text;
+    return (late ? 'فات ' : 'باقي ') + text;
   }
 
   function formatTime(value) {
@@ -75,7 +75,7 @@
   }
 
   function formatDateTimeAr(value) {
-    return formatDateAr(value) + ' — ' + formatTime(value);
+    return formatDateAr(value) + ' · ' + formatTime(value);
   }
 
   function isDate(value) {
@@ -162,10 +162,19 @@
     };
   }
 
+  function durationLabel(minutes) {
+    if (minutes < 60) return plural(minutes, ['دقيقة', 'دقيقتين', 'دقايق', 'دقيقة']);
+    var hours = Math.round(minutes / 60 * 10) / 10;
+    if (hours === 1) return 'ساعة واحدة';
+    if (hours === 2) return 'ساعتين';
+    if (hours % 1 === 0 && hours <= 10) return hours + ' ساعات';
+    return hours + ' ساعة';
+  }
+
   function actionFor(item, now) {
     var days = dayDiff(new Date(item.dueAt), now);
     switch (item.type) {
-      case 'exam': return days <= 1 ? 'مراجعة أخيرة' : 'مراجعة للمتحان';
+      case 'exam': return days <= 1 ? 'مراجعة أخيرة' : 'مراجعة للامتحان';
       case 'quiz': return 'تحضير للكويز';
       case 'assignment': return 'شغل على الواجب';
       case 'project': return 'تنفيذ المشروع';
@@ -350,6 +359,7 @@
     nextItem: nextItem,
     computeStats: computeStats,
     actionFor: actionFor,
+    durationLabel: durationLabel,
     buildDailyPlan: buildDailyPlan,
     nextId: nextId,
     defaultSettings: defaultSettings,
