@@ -5,7 +5,7 @@
   var C = window.PlannerCore;
   var STORAGE_KEY = 'khatty.state.v1';
 
-  var TABS = ['today', 'items', 'plan', 'courses'];
+  var TABS = ['today', 'items', 'plan', 'courses', 'profile'];
   var hashTab = (window.location.hash || '').replace('#', '');
   var ui = { tab: TABS.indexOf(hashTab) === -1 ? 'today' : hashTab, filter: 'open', course: 'all', form: false, errors: [], toast: '' };
   var storageBroken = false;
@@ -332,6 +332,53 @@
       '</section>';
   }
 
+  function profileView(now) {
+    var p = state.profile || { projects: [], certificates: [], skills: [] };
+    var hasAny = p.projects.length || p.certificates.length || p.skills.length;
+
+    var projects = p.projects.length
+      ? p.projects.map(function (proj) {
+          return '<article class="card item">' +
+              '<div class="item-main">' +
+                '<div class="item-top">' +
+                  (proj.language ? '<span class="chip ghost">' + esc(proj.language) + '</span>' : '') +
+                  (proj.updatedAt ? '<span class="chip">آخر تحديث ' + C.formatDateAr(proj.updatedAt, false) + '</span>' : '') +
+                '</div>' +
+                '<h3>' + esc(proj.name) + '</h3>' +
+                (proj.description ? '<p class="notes">' + esc(proj.description) + '</p>' : '') +
+                (proj.url ? '<p class="meta"><a href="' + esc(proj.url) + '" target="_blank" rel="noopener">' + esc(proj.url.replace('https://', '')) + '</a></p>' : '') +
+              '</div>' +
+            '</article>';
+        }).join('')
+      : '<div class="card empty">مفيش مشاريع مسجلة.</div>';
+
+    var certificates = p.certificates.length
+      ? '<div class="card">' + p.certificates.map(function (cert) {
+          return '<div class="course-row">' +
+              '<div><strong>' + esc(cert.name) + '</strong>' +
+                (cert.issuer ? '<p class="muted">' + esc(cert.issuer) + '</p>' : '') +
+                (cert.url ? '<p class="muted"><a href="' + esc(cert.url) + '" target="_blank" rel="noopener">' + esc(cert.url.replace('https://', '')) + '</a></p>' : '') +
+              '</div>' +
+            '</div>';
+        }).join('') + '</div>'
+      : '<div class="card empty">مفيش شهادات مسجلة.</div>';
+
+    var skills = p.skills.length
+      ? '<div class="card"><div class="filters" style="flex-wrap:wrap;overflow:visible">' +
+          p.skills.map(function (sk) { return '<span class="chip ghost">' + esc(sk) + '</span>'; }).join('') +
+        '</div></div>'
+      : '<div class="card empty">مفيش مهارات مسجلة.</div>';
+
+    return '<section class="hero">' +
+        '<div class="hero-row"><h1>ملفي</h1><span class="badge">' + (p.projects.length + p.certificates.length) + '</span></div>' +
+        '<p class="muted">مشاريعك وشهاداتك ومهاراتك. كل عنصر بمصدره وتاريخه، ومفيش حاجة مخترعة.</p>' +
+      '</section>' +
+      (hasAny ? '' : '<div class="banner info">القسم ده فاضي. استورد نسختك من تبويب «الكورسات ← بياناتك».</div>') +
+      '<section class="section"><div class="section-head"><h2>مشاريعي (' + p.projects.length + ')</h2></div>' + projects + '</section>' +
+      '<section class="section"><div class="section-head"><h2>شهاداتي (' + p.certificates.length + ')</h2></div>' + certificates + '</section>' +
+      '<section class="section"><div class="section-head"><h2>مهاراتي (' + p.skills.length + ')</h2></div>' + skills + '</section>';
+  }
+
   function notificationsOn() {
     return typeof window.Notification !== 'undefined' && window.Notification.permission === 'granted';
   }
@@ -341,7 +388,8 @@
       { key: 'today', label: 'النهاردة' },
       { key: 'items', label: 'المواعيد' },
       { key: 'plan', label: 'الخطة' },
-      { key: 'courses', label: 'الكورسات' }
+      { key: 'courses', label: 'الكورسات' },
+      { key: 'profile', label: 'ملفي' }
     ];
     return tabs.map(function (t) {
       return '<button class="' + (ui.tab === t.key ? 'active' : '') + '" data-action="tab" data-id="' + t.key + '">' + t.label + '</button>';
@@ -358,6 +406,7 @@
     if (ui.tab === 'today') body = todayView(now);
     else if (ui.tab === 'items') body = itemsView(now);
     else if (ui.tab === 'plan') body = planView(now);
+    else if (ui.tab === 'profile') body = profileView(now);
     else body = coursesView(now);
 
     app.innerHTML = body + (ui.toast ? '<div class="toast">' + esc(ui.toast) + '</div>' : '');

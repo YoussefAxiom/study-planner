@@ -255,6 +255,41 @@
     return result;
   }
 
+  function normalizeProfile(raw) {
+    var profile = { projects: [], certificates: [], skills: [] };
+    if (!raw || typeof raw !== 'object') return profile;
+    profile.projects = (Array.isArray(raw.projects) ? raw.projects : [])
+      .filter(function (p) { return p && p.name; })
+      .map(function (p) {
+        return {
+          name: String(p.name),
+          description: p.description ? String(p.description) : '',
+          url: p.url ? String(p.url) : '',
+          language: p.language ? String(p.language) : '',
+          updatedAt: isDate(p.updatedAt) ? new Date(p.updatedAt).toISOString() : ''
+        };
+      })
+      .sort(function (a, b) {
+        if (!a.updatedAt && !b.updatedAt) return a.name.localeCompare(b.name);
+        if (!a.updatedAt) return 1;
+        if (!b.updatedAt) return -1;
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+    profile.certificates = (Array.isArray(raw.certificates) ? raw.certificates : [])
+      .filter(function (c) { return c && c.name; })
+      .map(function (c) {
+        return {
+          name: String(c.name),
+          issuer: c.issuer ? String(c.issuer) : '',
+          url: c.url ? String(c.url) : ''
+        };
+      });
+    profile.skills = (Array.isArray(raw.skills) ? raw.skills : [])
+      .map(function (sk) { return String(sk).trim(); })
+      .filter(function (sk) { return sk.length > 0; });
+    return profile;
+  }
+
   function nextId(list, prefix) {
     var max = 0;
     (list || []).forEach(function (row) {
@@ -269,7 +304,7 @@
   }
 
   function createState() {
-    return { version: 1, courses: [], items: [], settings: defaultSettings(), notified: {} };
+    return { version: 1, courses: [], items: [], profile: { projects: [], certificates: [], skills: [] }, settings: defaultSettings(), notified: {} };
   }
 
   function migrateState(raw) {
@@ -300,6 +335,7 @@
           createdAt: i.createdAt || new Date(0).toISOString()
         };
       });
+    state.profile = normalizeProfile(parsed.profile);
     state.settings = Object.assign(defaultSettings(), parsed.settings || {});
     state.notified = parsed.notified && typeof parsed.notified === 'object' ? parsed.notified : {};
     state.demo = !!parsed.demo;
@@ -398,6 +434,7 @@
     durationLabel: durationLabel,
     buildDailyPlan: buildDailyPlan,
     nextId: nextId,
+    normalizeProfile: normalizeProfile,
     defaultSettings: defaultSettings,
     createState: createState,
     migrateState: migrateState,

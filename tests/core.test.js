@@ -224,3 +224,27 @@ test('لو المستخدم غيّر البيانات التجريبية مبق�
   sample.items = [];
   assert.equal(C.isSampleState(sample), false);
 });
+
+test('بروفايل المستخدم بيتنضف وبيترتب بتاريخ آخر تحديث', () => {
+  const profile = C.normalizeProfile({
+    projects: [
+      { name: 'old', updatedAt: '2026-12-01T10:00:00Z' },
+      { name: 'new', updatedAt: '2026-12-29T10:00:00Z', language: 'Python' },
+      { name: '', updatedAt: '2026-12-29T10:00:00Z' }
+    ],
+    certificates: [{ name: 'HackerRank SQL (Basic)', issuer: 'HackerRank', url: 'https://example.com/c' }, {}],
+    skills: ['C++', '  ', 'Python']
+  });
+  assert.deepEqual(profile.projects.map(p => p.name), ['new', 'old']);
+  assert.equal(profile.projects[0].language, 'Python');
+  assert.equal(profile.certificates.length, 1);
+  assert.deepEqual(profile.skills, ['C++', 'Python']);
+});
+
+test('البروفايل بيتحفظ ويرجع مع الاستيراد', () => {
+  const state = C.createState();
+  state.profile = { projects: [{ name: 'study-planner', url: 'https://github.com/YoussefAxiom/study-planner', updatedAt: '2026-12-29T19:11:03Z' }], certificates: [], skills: ['HTML'] };
+  const back = C.migrateState(JSON.stringify(state));
+  assert.equal(back.profile.projects[0].name, 'study-planner');
+  assert.deepEqual(back.profile.skills, ['HTML']);
+});
