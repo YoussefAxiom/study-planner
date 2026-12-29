@@ -17,8 +17,14 @@
     try { raw = window.localStorage.getItem(STORAGE_KEY); }
     catch (err) { storageBroken = true; }
     var migrated = C.migrateState(raw);
-    if (migrated) return migrated;
-    var fresh = C.sampleState(new Date());
+    if (migrated) {
+      if (!migrated.demo && C.isSampleState(migrated)) {
+        migrated.demo = true;
+        persist(migrated);
+      }
+      return migrated;
+    }
+    var fresh = C.createState();
     persist(fresh);
     return fresh;
   }
@@ -100,6 +106,25 @@
     });
   }
 
+  function demoBanner() {
+    if (!state.demo) return '';
+    return '<div class="banner warn">دي بيانات تجريبية عشان تشوف الأداة شغالة، مش مواعيدك. ' +
+      '<button class="btn small ghost" data-action="clear-demo">امسحها وابدأ</button></div>';
+  }
+
+  function onboarding() {
+    return '<section class="section"><div class="card" style="display:grid;gap:10px">' +
+        '<h2>ابدأ من هنا</h2>' +
+        '<p class="muted">ضيف كورساتك الأول، وبعدها مواعيد الواجبات والكويزات والامتحانات. كل حاجة بتتحفظ على جهازك انت بس.</p>' +
+        '<button class="btn" data-action="tab" data-id="courses">ضيف كورس</button>' +
+        '<button class="btn ghost" data-action="load-sample">جرّب ببيانات تجريبية</button>' +
+      '</div></section>';
+  }
+
+  function isEmpty() {
+    return state.courses.length === 0 && state.items.length === 0;
+  }
+
   function todayView(now) {
     var plan = C.buildDailyPlan(state.items, now, state.settings);
     var todayItems = C.dueToday(state.items, now);
@@ -112,6 +137,12 @@
         '<p class="muted">' + C.formatDateAr(now) + '</p>' +
         statsRow(now) +
       '</section>';
+
+    if (state.demo) html += demoBanner();
+
+    if (isEmpty()) {
+      return html + onboarding() + '<p class="footer-note">البيانات على جهازك بس، مفيش سيرفر ومفيش حساب.</p>';
+    }
 
     if (storageBroken) {
       html += '<div class="banner danger">المتصفح رافض يخزّن البيانات (وضع خاص؟). أي حاجة تضيفها هتضيع لما تقفل الصفحة.</div>';
@@ -217,6 +248,7 @@
           '<button class="btn small" data-action="open-form">+ موعد</button></div>' +
         '<p class="muted">' + C.plural(state.items.length, ['موعد مسجل', 'موعدين مسجلين', 'مواعيد مسجلة', 'موعد مسجل']) + ' · ' + C.openItems(state.items).length + ' مفتوح</p>' +
       '</section>' +
+      demoBanner() +
       (ui.form ? '<section class="section">' + itemForm() + '</section>' : '') +
       '<section class="section">' +
         '<div class="filters">' + filters.map(function (f) {
@@ -241,7 +273,9 @@
               ? plan.blocks.map(planBlock).join('') +
                 '<p class="muted">إجمالي ' + C.durationLabel(plan.totalMinutes) + ' · ' + C.plural(plan.blocks.length, ['جلسة واحدة', 'جلستين', 'جلسات', 'جلسة']) +
                 (plan.unscheduled ? ' · ' + plan.unscheduled + ' موعد مش لاحق ياخد جلسة النهاردة' : '') + '</p>'
-              : '<div class="card empty">مفيش مواعيد في المدى القريب، فمفيش خطة.</div>')) +
+              : '<div class="card empty">' + (isEmpty()
+                  ? 'لسه مفيش كورسات ولا مواعيد. ابدأ من تبويب الكورسات.'
+                  : 'مفيش مواعيد في المدى القريب، فمفيش خطة.') + '</div>')) +
       '</section>' +
       '<section class="section">' +
         '<div class="section-head"><h2>إعدادات الخطة</h2></div>' +
@@ -516,11 +550,26 @@
       return;
     }
     if (action === 'filter') { ui.filter = id; render(); return; }
+    if (action === 'load-sample') {
+      state = C.sampleState(new Date());
+      state.demo = true;
+      commit();
+      toast('دي بيانات تجريبية، امسحها في أي وقت');
+      return;
+    }
+    if (action === 'clear-demo') {
+      if (!window.confirm('هيتم مسح المواعيد التجريبية. نكمل؟')) return;
+      state = C.stripSample(state);
+      commit();
+      toast('اتمسحت البيانات التجريبية');
+      return;
+    }
     if (action === 'export') { exportData(); return; }
     if (action === 'ask-notify') { askNotify(); return; }
     if (action === 'reset-sample') {
       if (!window.confirm('هيتم مسح كل بياناتك وترجع للبيانات التجريبية. متأكد؟')) return;
       state = C.sampleState(new Date());
+      state.demo = true;
       commit();
       toast('رجعت البيانات التجريبية');
       return;

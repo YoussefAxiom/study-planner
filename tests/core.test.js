@@ -197,3 +197,30 @@ test('durationLabel بتكتب المدة بالعربي الصح', () => {
 test('نص الجلسة للامتحان مكتوب صح', () => {
   assert.equal(C.actionFor(item({ type: 'exam', dueAt: at(NOW, 5, 9) }), NOW), 'مراجعة للامتحان');
 });
+
+test('الحالة الجديدة بتبدأ فاضية من غير أي بيانات تجريبية', () => {
+  const fresh = C.createState();
+  assert.deepEqual(fresh.courses, []);
+  assert.deepEqual(fresh.items, []);
+  assert.equal(C.isSampleState(fresh), false);
+});
+
+test('بيانات النسخة التجريبية بتتعرف وبتتشال من غير ما تلمس بيانات المستخدم', () => {
+  const sample = C.sampleState(NOW);
+  assert.equal(C.isSampleState(sample), true);
+
+  sample.items.push({ id: 'i99', title: 'واجب الكالكولس بتاعي', courseId: 'c1', type: 'assignment', dueAt: at(NOW, 3, 12), notes: '', done: false, doneAt: null, createdAt: at(NOW, 0, 9) });
+  assert.equal(C.isSampleState(sample), true);
+
+  const cleaned = C.stripSample(sample);
+  assert.equal(cleaned.demo, false);
+  assert.deepEqual(cleaned.items.map(i => i.title), ['واجب الكالكولس بتاعي']);
+  assert.deepEqual(cleaned.courses.map(c => c.name), ['برمجة الحاسب']);
+});
+
+test('لو المستخدم غيّر البيانات التجريبية مبقاش يتعرف عليها', () => {
+  const sample = C.sampleState(NOW);
+  sample.courses = [{ id: 'c1', name: 'كورسي' }];
+  sample.items = [];
+  assert.equal(C.isSampleState(sample), false);
+});

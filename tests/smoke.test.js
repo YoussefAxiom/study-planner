@@ -52,3 +52,9 @@ test('ملف المنطق بيحمل صح من غير المتصفح', () => {
 test('مفيش استدعاء localStorage في منطق التخطيط', () => {
   assert.doesNotMatch(read('assets/core.js'), /localStorage/);
 });
+
+test('الفتحة الأولى مبتزرعش بيانات تجريبية', () => {
+  const app = read('assets/app.js');
+  assert.doesNotMatch(app, /var fresh = C\.sampleState/);
+  assert.match(app, /var fresh = C\.createState\(\)/);
+});

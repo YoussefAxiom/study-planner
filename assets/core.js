@@ -302,7 +302,43 @@
       });
     state.settings = Object.assign(defaultSettings(), parsed.settings || {});
     state.notified = parsed.notified && typeof parsed.notified === 'object' ? parsed.notified : {};
+    state.demo = !!parsed.demo;
     return state;
+  }
+
+  var DEMO_COURSES = ['برمجة الحاسب', 'التفاضل والتكامل', 'فيزياء'];
+  var DEMO_TITLES = [
+    'واجب البرمجة 3 (arrays)',
+    'كويز التفاضل',
+    'امتحان الفيزياء النهائي',
+    'تسليم مشروع البرمجة',
+    'مراجعة محاضرة 6'
+  ];
+
+  function isSampleState(state) {
+    if (!state || !Array.isArray(state.courses) || !Array.isArray(state.items)) return false;
+    if (state.courses.length !== DEMO_COURSES.length) return false;
+    var names = state.courses.map(function (c) { return c.name; });
+    if (!DEMO_COURSES.every(function (n) { return names.indexOf(n) !== -1; })) return false;
+    if (state.items.length < DEMO_TITLES.length) return false;
+    return DEMO_TITLES.every(function (t) {
+      return state.items.some(function (i) { return i.title === t; });
+    });
+  }
+
+  function stripSample(state) {
+    var next = createState();
+    next.settings = Object.assign(defaultSettings(), (state && state.settings) || {});
+    next.notified = (state && state.notified) || {};
+    var items = ((state && state.items) || []).filter(function (i) { return DEMO_TITLES.indexOf(i.title) === -1; });
+    var usedCourseIds = items.map(function (i) { return i.courseId; });
+    next.items = items;
+    next.courses = ((state && state.courses) || []).filter(function (c) {
+      if (DEMO_COURSES.indexOf(c.name) === -1) return true;
+      return usedCourseIds.indexOf(c.id) !== -1;
+    });
+    next.demo = false;
+    return next;
   }
 
   function sampleState(now) {
@@ -365,6 +401,9 @@
     defaultSettings: defaultSettings,
     createState: createState,
     migrateState: migrateState,
-    sampleState: sampleState
+    sampleState: sampleState,
+    isSampleState: isSampleState,
+    stripSample: stripSample,
+    DEMO_TITLES: DEMO_TITLES
   };
 });
