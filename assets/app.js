@@ -60,7 +60,7 @@
   function itemCard(item, now) {
     var status = C.statusOf(item, now);
     var ms = new Date(item.dueAt).getTime() - now.getTime();
-    var label = status === 'done' ? 'خلص' : C.humanizeRemaining(ms);
+    var label = status === 'done' ? 'خلص' : (status === 'undated' ? 'بدون ميعاد' : C.humanizeRemaining(ms));
     return '<article class="card item ' + status + '">' +
         '<div class="item-main">' +
           '<div class="item-top">' +
@@ -68,7 +68,7 @@
             '<span class="chip ghost">' + esc(courseName(item.courseId)) + '</span>' +
           '</div>' +
           '<h3>' + esc(item.title) + '</h3>' +
-          '<p class="meta">' + C.formatDateTimeAr(item.dueAt) + ' · <strong>' + esc(label) + '</strong></p>' +
+          '<p class="meta">' + (C.isDated(item) ? C.formatDateTimeAr(item.dueAt) + ' · ' : '') + '<strong>' + esc(label) + '</strong></p>' +
           (item.notes ? '<p class="notes">' + esc(item.notes) + '</p>' : '') +
         '</div>' +
         '<div class="item-actions">' +
@@ -187,6 +187,14 @@
           : '<div class="card empty">مفيش حاجة في التلات أيام الجاية.</div>') +
       '</section>';
 
+    var noDate = C.undated(state.items);
+    if (noDate.length) {
+      html += '<section class="section">' +
+          '<div class="section-head"><h2>من غير ميعاد (' + noDate.length + ')</h2></div>' +
+          noDate.map(function (i) { return itemCard(i, now); }).join('') +
+        '</section>';
+    }
+
     html += '<p class="footer-note">البيانات على جهازك بس، مفيش سيرفر ومفيش حساب.</p>';
     return html;
   }
@@ -208,9 +216,10 @@
           '<label>النوع<select name="type">' + typeOptions + '</select></label>' +
         '</div>' +
         '<div class="row-2">' +
-          '<label>التاريخ<input name="date" type="date" required value="' + dateDefault + '"></label>' +
-          '<label>الوقت<input name="time" type="time" required value="23:59"></label>' +
+          '<label>التاريخ<input name="date" type="date" value="' + dateDefault + '"></label>' +
+          '<label>الوقت<input name="time" type="time" value="23:59"></label>' +
         '</div>' +
+        '<label class="check"><input name="noDue" type="checkbox"> من غير ميعاد (مش هيدخل في الخطة)</label>' +
         '<label>ملاحظات (اختياري)<textarea name="notes" maxlength="400" placeholder="قاعة الامتحان، لينك التسليم..."></textarea></label>' +
         (ui.errors.length ? '<div class="errors">' + ui.errors.map(function (e) { return '<span>• ' + esc(e) + '</span>'; }).join('') + '</div>' : '') +
         '<div class="row-2">' +
@@ -225,6 +234,7 @@
       { key: 'open', label: 'مفتوح' },
       { key: 'today', label: 'النهاردة' },
       { key: 'overdue', label: 'متأخر' },
+      { key: 'undated', label: 'بدون ميعاد' },
       { key: 'done', label: 'خلص' },
       { key: 'all', label: 'الكل' }
     ];
@@ -233,6 +243,7 @@
     if (ui.filter === 'open') list = C.openItems(list);
     if (ui.filter === 'today') list = C.dueToday(state.items, now);
     if (ui.filter === 'overdue') list = C.overdue(state.items, now);
+    if (ui.filter === 'undated') list = C.undated(state.items);
     if (ui.filter === 'done') list = list.filter(function (i) { return i.done; });
     if (ui.course !== 'all') list = list.filter(function (i) { return i.courseId === ui.course; });
     list = C.sortByDue(list);
@@ -428,6 +439,8 @@
   function saveItem() {
     var form = document.getElementById('item-form');
     if (!form) return;
+    var noDueBox = form.querySelector('[name="noDue"]');
+    var noDue = !!(noDueBox && noDueBox.checked);
     var date = formValue(form, 'date');
     var time = formValue(form, 'time') || '23:59';
     var dueAt = new Date(date + 'T' + time);
@@ -435,7 +448,8 @@
       title: formValue(form, 'title'),
       courseId: formValue(form, 'courseId'),
       type: formValue(form, 'type'),
-      dueAt: isNaN(dueAt.getTime()) ? '' : dueAt.toISOString(),
+      dueAt: noDue ? '' : (isNaN(dueAt.getTime()) ? '' : dueAt.toISOString()),
+      noDue: noDue,
       notes: formValue(form, 'notes')
     };
     var check = C.validateItem(draft, state.courses);

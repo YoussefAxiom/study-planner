@@ -82,6 +82,10 @@
     return !isNaN(new Date(value).getTime());
   }
 
+  function isDated(item) {
+    return !!(item && item.dueAt) && isDate(item.dueAt);
+  }
+
   function validateItem(input, courses) {
     var errors = [];
     if (!input) return { ok: false, errors: ['مفيش بيانات'] };
@@ -89,7 +93,11 @@
     if (title.length < 2) errors.push('اكتب اسم واضح للموعد');
     if (!input.courseId) errors.push('اختار الكورس');
     else if (courses && !courses.some(function (c) { return c.id === input.courseId; })) errors.push('الكورس مش موجود');
-    if (!isDate(input.dueAt)) errors.push('حدد التاريخ والوقت');
+    if (!input.dueAt) {
+      if (!input.noDue) errors.push('حدد التاريخ والوقت، أو علّم «من غير ميعاد»');
+    } else if (!isDate(input.dueAt)) {
+      errors.push('التاريخ أو الوقت مش صحيح');
+    }
     if (TYPES.indexOf(input.type) === -1) errors.push('اختار نوع الموعد');
     return { ok: errors.length === 0, errors: errors };
   }
@@ -103,6 +111,7 @@
 
   function priorityScore(item, now) {
     if (!item || item.done) return -1;
+    if (!isDated(item)) return 0;
     var daysLeft = (new Date(item.dueAt).getTime() - now.getTime()) / DAY;
     var weight = TYPE_WEIGHTS[item.type] || 1;
     var d = Math.max(0.25, daysLeft);
@@ -112,6 +121,7 @@
   function statusOf(item, now) {
     if (!item) return 'later';
     if (item.done) return 'done';
+    if (!isDated(item)) return 'undated';
     var days = dayDiff(new Date(item.dueAt), now);
     if (days < 0) return 'overdue';
     if (days === 0) return 'today';
@@ -125,28 +135,36 @@
 
   function sortByDue(items) {
     return (items || []).slice().sort(function (a, b) {
+      if (!isDated(a) && !isDated(b)) return 0;
+      if (!isDated(a)) return 1;
+      if (!isDated(b)) return -1;
       return new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
     });
   }
 
   function overdue(items, now) {
-    return sortByDue(openItems(items).filter(function (i) { return dayDiff(new Date(i.dueAt), now) < 0; }));
+    return sortByDue(openItems(items).filter(function (i) { return isDated(i) && dayDiff(new Date(i.dueAt), now) < 0; }));
   }
 
   function dueToday(items, now) {
-    return sortByDue(openItems(items).filter(function (i) { return dayDiff(new Date(i.dueAt), now) === 0; }));
+    return sortByDue(openItems(items).filter(function (i) { return isDated(i) && dayDiff(new Date(i.dueAt), now) === 0; }));
   }
 
   function upcoming(items, now, days) {
     var limit = days == null ? 7 : days;
     return sortByDue(openItems(items).filter(function (i) {
+      if (!isDated(i)) return false;
       var d = dayDiff(new Date(i.dueAt), now);
       return d > 0 && d <= limit;
     }));
   }
 
+  function undated(items) {
+    return openItems(items).filter(function (i) { return !isDated(i); });
+  }
+
   function nextItem(items, now) {
-    var open = openItems(items).filter(function (i) { return new Date(i.dueAt).getTime() >= now.getTime(); });
+    var open = openItems(items).filter(function (i) { return isDated(i) && new Date(i.dueAt).getTime() >= now.getTime(); });
     return sortByDue(open)[0] || null;
   }
 
@@ -158,6 +176,7 @@
       done: (items || []).length - open.length,
       overdue: overdue(items, now).length,
       today: dueToday(items, now).length,
+      undated: undated(items).length,
       next: nextItem(items, now)
     };
   }
@@ -194,7 +213,7 @@
     }, options || {});
 
     var pool = openItems(items)
-      .filter(function (i) { return dayDiff(new Date(i.dueAt), now) <= opts.horizonDays; })
+      .filter(function (i) { return isDated(i) && dayDiff(new Date(i.dueAt), now) <= opts.horizonDays; })
       .map(function (i) { return { item: i, score: priorityScore(i, now) }; })
       .sort(function (a, b) {
         return b.score - a.score || new Date(a.item.dueAt).getTime() - new Date(b.item.dueAt).getTime();
@@ -321,14 +340,14 @@
       .filter(function (c) { return c && c.id && c.name; })
       .map(function (c) { return { id: String(c.id), name: String(c.name), teacher: c.teacher ? String(c.teacher) : '' }; });
     state.items = parsed.items
-      .filter(function (i) { return i && i.id && i.title && i.dueAt && isDate(i.dueAt); })
+      .filter(function (i) { return i && i.id && i.title && (i.dueAt ? isDate(i.dueAt) : true); })
       .map(function (i) {
         return {
           id: String(i.id),
           title: String(i.title),
           courseId: String(i.courseId || ''),
           type: TYPES.indexOf(i.type) === -1 ? 'other' : i.type,
-          dueAt: new Date(i.dueAt).toISOString(),
+          dueAt: i.dueAt ? new Date(i.dueAt).toISOString() : '',
           notes: i.notes ? String(i.notes) : '',
           done: !!i.done,
           doneAt: i.doneAt || null,
@@ -419,6 +438,8 @@
     formatDateAr: formatDateAr,
     formatDateTimeAr: formatDateTimeAr,
     isDate: isDate,
+    isDated: isDated,
+    undated: undated,
     validateItem: validateItem,
     validateCourse: validateCourse,
     priorityScore: priorityScore,

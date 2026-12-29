@@ -248,3 +248,35 @@ test('البروفايل بيتحفظ ويرجع مع الاستيراد', () =>
   assert.equal(back.profile.projects[0].name, 'study-planner');
   assert.deepEqual(back.profile.skills, ['HTML']);
 });
+
+test('العناصر من غير ميعاد بتتقبل وبتتعرض من غير تاريخ', () => {
+  const undated = { title: 'Answer Sheet', courseId: 'c1', type: 'assignment', dueAt: '', noDue: true };
+  assert.equal(C.validateItem(undated, COURSES).ok, true);
+
+  const missing = { title: 'Answer Sheet', courseId: 'c1', type: 'assignment', dueAt: '' };
+  assert.equal(C.validateItem(missing, COURSES).ok, false);
+
+  const row = item({ id: 'u1', dueAt: '' });
+  assert.equal(C.isDated(row), false);
+  assert.equal(C.statusOf(row, NOW), 'undated');
+  assert.equal(C.overdue([row], NOW).length, 0);
+  assert.equal(C.dueToday([row], NOW).length, 0);
+  assert.equal(C.undated([row]).length, 1);
+});
+
+test('المواعيد من غير تاريخ مبتدخلش خطة اليوم وبتيجي آخر الترتيب', () => {
+  const dated = item({ id: 'd1', dueAt: at(NOW, 1, 9) });
+  const noDate = item({ id: 'u1', dueAt: '' });
+  const plan = C.buildDailyPlan([dated, noDate], MORNING, {});
+  assert.equal(plan.blocks.some(b => b.itemId === 'u1'), false);
+  assert.deepEqual(C.sortByDue([noDate, dated]).map(i => i.id), ['d1', 'u1']);
+  assert.equal(C.computeStats([dated, noDate], NOW).undated, 1);
+});
+
+test('عنصر من غير تاريخ بيفضل موجود بعد الاستيراد', () => {
+  const state = C.createState();
+  state.items = [{ id: 'u1', title: 'Sheet Answer', courseId: 'c1', type: 'assignment', dueAt: '', notes: '', done: false }];
+  const back = C.migrateState(JSON.stringify(state));
+  assert.equal(back.items.length, 1);
+  assert.equal(back.items[0].dueAt, '');
+});

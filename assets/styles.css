@@ -257,3 +257,6 @@ textarea { min-height: 72px; resize: vertical; }
   .item { flex-direction: column; }
   .item-actions { flex-direction: row; width: 100%; }
 }
+
+.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.check input { width: 18px; height: 18px; min-height: 0; margin: 0; }
