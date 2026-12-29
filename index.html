@@ -15,5 +15,14 @@
   <nav id="nav" class="nav" aria-label="التنقل"></nav>
   <script src="assets/core.js"></script>
   <script src="assets/app.js"></script>
+  <script>
+    // تسجيل الـService Worker: بيخلي الصفحة تفتح من غير إنترنت بعد أول زيارة.
+    // على file:// مش بيشتغل، وده متوقع.
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () { /* المتصفح رفض التسجيل */ });
+      });
+    }
+  </script>
 </body>
 </html>

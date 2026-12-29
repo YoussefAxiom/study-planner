@@ -58,3 +58,20 @@ test('الفتحة الأولى مبتزرعش بيانات تجريبية', () 
   assert.doesNotMatch(app, /var fresh = C\.sampleState/);
   assert.match(app, /var fresh = C\.createState\(\)/);
 });
+
+test('الـservice worker موجود ومسجّل وكل ملفاته موجودة فعلًا', () => {
+  const html = read('index.html');
+  assert.match(html, /navigator\.serviceWorker\.register\('sw\.js'\)/);
+
+  const sw = read('sw.js');
+  assert.match(sw, /addEventListener\('install'/);
+  assert.match(sw, /addEventListener\('fetch'/);
+  assert.match(sw, /var CACHE = 'khatty-v1'/);
+
+  const shell = [...sw.matchAll(/'(\.[^']*)'/g)].map((m) => m[1]).filter((e) => e.startsWith('./'));
+  assert.ok(shell.length >= 6);
+  shell.forEach((entry) => {
+    const target = entry.replace(/^\.\//, '') || 'index.html';
+    assert.ok(exists(target), 'الـservice worker بيخزّن ملف مش موجود: ' + entry);
+  });
+});
