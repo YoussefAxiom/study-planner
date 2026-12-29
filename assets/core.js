@@ -219,6 +219,12 @@
       cursor = new Date(e.getTime() + opts.breakMinutes * MINUTE);
     }
 
+    if (!slots.length) {
+      // مفيش ولا جلسة بتدخل في الوقت الباقي من الشباك
+      result.windowClosed = true;
+      return result;
+    }
+
     var blocks = slots.map(function (slot, idx) {
       var entry = pool[idx % pool.length];
       return {

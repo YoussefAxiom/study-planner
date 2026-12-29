@@ -110,6 +110,13 @@ test('الخطة بتقفل لما يكون الوقت عدى آخر الشبا�
   assert.equal(plan.windowClosed, true);
 });
 
+test('الشباك بيتقفل لو الوقت الباقي مش كفاية لجلسة', () => {
+  const late = new Date(2026, 11, 29, 21, 30, 0);
+  const plan = C.buildDailyPlan([item({ dueAt: at(late, 1, 9) })], late, { startHour: 16, endHour: 22, sessionMinutes: 50 });
+  assert.equal(plan.blocks.length, 0);
+  assert.equal(plan.windowClosed, true);
+});
+
 test('الخطة فاضية لو مفيش مواعيد مفتوحة', () => {
   const plan = C.buildDailyPlan([item({ done: true })], MORNING, {});
   assert.equal(plan.blocks.length, 0);
