@@ -258,6 +258,7 @@
       sessionMinutes: 50,
       breakMinutes: 10,
       maxSessions: 6,
+      maxSessionsPerItem: 2,
       horizonDays: 14
     }, options || {});
 
@@ -268,7 +269,7 @@
         return b.score - a.score || new Date(a.item.dueAt).getTime() - new Date(b.item.dueAt).getTime();
       });
 
-    var result = { blocks: [], totalMinutes: 0, unscheduled: pool.length, windowClosed: false };
+    var result = { blocks: [], totalMinutes: 0, unscheduled: 0, spareSlots: 0, windowClosed: false };
     if (!pool.length) { result.unscheduled = 0; return result; }
 
     var end = new Date(now);
@@ -302,9 +303,19 @@
       return result;
     }
 
-    var blocks = slots.map(function (slot, idx) {
-      var entry = pool[idx % pool.length];
-      return {
+    // بنلف على المواعيد بالترتيب، وبندّي كل موعد عدد جلسات محدود في اليوم الواحد.
+    // من غير الحد ده، موعد واحد بس بياخد الشباك كله وبيطلع 6 جلسات متطابقة.
+    var perItem = opts.maxSessionsPerItem == null ? 2 : Math.max(1, Math.floor(opts.maxSessionsPerItem));
+    var rotation = [];
+    for (var round = 0; round < perItem; round++) {
+      pool.forEach(function (entry) { rotation.push(entry); });
+    }
+
+    var blocks = [];
+    for (var idx = 0; idx < slots.length && idx < rotation.length; idx++) {
+      var entry = rotation[idx];
+      var slot = slots[idx];
+      blocks.push({
         itemId: entry.item.id,
         title: entry.item.title,
         courseId: entry.item.courseId,
@@ -314,12 +325,16 @@
         end: slot.end,
         startLabel: formatTime(slot.start),
         endLabel: formatTime(slot.end)
-      };
-    });
+      });
+    }
+
+    var touched = {};
+    blocks.forEach(function (b) { touched[b.itemId] = true; });
 
     result.blocks = blocks;
     result.totalMinutes = blocks.length * opts.sessionMinutes;
-    result.unscheduled = Math.max(0, pool.length - blocks.length);
+    result.spareSlots = slots.length - blocks.length;
+    result.unscheduled = pool.length - Object.keys(touched).length;
     return result;
   }
 
