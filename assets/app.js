@@ -168,7 +168,8 @@
           '<button class="btn small ghost" data-action="tab" data-id="plan">الخطة كاملة</button></div>' +
         (plan.blocks.length
           ? plan.blocks.slice(0, 3).map(planBlock).join('') +
-            (plan.blocks.length > 3 ? '<p class="muted">و' + C.plural(plan.blocks.length - 3, ['جلسة', 'جلستين', 'جلسات', 'جلسة']) + ' كمان في تبويب الخطة.</p>' : '')
+            (plan.blocks.length > 3 ? '<p class="muted">و' + C.plural(plan.blocks.length - 3, ['جلسة', 'جلستين', 'جلسات', 'جلسة']) + ' كمان في تبويب الخطة.</p>' : '') +
+            (plan.spareSlots > 0 ? '<p class="muted">فيه وقت فاضي في الشباك النهاردة — ضيف مواعيد تانية تستغله.</p>' : '')
           : '<div class="card empty">' + (plan.windowClosed
               ? 'وقت المذاكرة النهاردة خلص (' + state.settings.startHour + ':00 – ' + state.settings.endHour + ':00). تقدر تعدّل المواعيد من تبويب الخطة.'
               : 'مفيش مواعيد قريبة. ضيف واجب أو امتحان وهتلاقي خطة هنا.') + '</div>') +
@@ -202,25 +203,27 @@
   function itemForm() {
     var today = new Date();
     var dateDefault = C.pad(today.getFullYear()) + '-' + C.pad(today.getMonth() + 1) + '-' + C.pad(today.getDate());
+    var draft = ui.draft || {};
     var typeOptions = C.TYPES.map(function (t) {
-      return '<option value="' + t + '">' + C.TYPE_LABELS[t] + '</option>';
+      var chosen = draft.type ? t === draft.type : t === 'assignment';
+      return '<option value="' + t + '"' + (chosen ? ' selected' : '') + '>' + C.TYPE_LABELS[t] + '</option>';
     }).join('');
     var courseOptions = state.courses.map(function (c) {
-      return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>';
+      return '<option value="' + esc(c.id) + '"' + (draft.courseId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
     }).join('');
     return '<form class="card" id="item-form" data-action="noop">' +
         '<h2>موعد جديد</h2>' +
-        '<label>الاسم<input name="title" type="text" required maxlength="120" placeholder="مثال: واجب البرمجة 3"></label>' +
+        '<label>الاسم<input name="title" type="text" required maxlength="120" placeholder="مثال: واجب البرمجة 3" value="' + esc(draft.title || '') + '"></label>' +
         '<div class="row-2">' +
           '<label>الكورس<select name="courseId" required>' + (courseOptions || '<option value="">ضيف كورس الأول</option>') + '</select></label>' +
           '<label>النوع<select name="type">' + typeOptions + '</select></label>' +
         '</div>' +
         '<div class="row-2">' +
-          '<label>التاريخ<input name="date" type="date" value="' + dateDefault + '"></label>' +
-          '<label>الوقت<input name="time" type="time" value="23:59"></label>' +
+          '<label>التاريخ<input name="date" type="date" value="' + esc(draft.date || dateDefault) + '"></label>' +
+          '<label>الوقت<input name="time" type="time" value="' + esc(draft.time || '23:59') + '"></label>' +
         '</div>' +
-        '<label class="check"><input name="noDue" type="checkbox"> من غير ميعاد (مش هيدخل في الخطة)</label>' +
-        '<label>ملاحظات (اختياري)<textarea name="notes" maxlength="400" placeholder="قاعة الامتحان، لينك التسليم..."></textarea></label>' +
+        '<label class="check"><input name="noDue" type="checkbox"' + (draft.noDue ? ' checked' : '') + '> من غير ميعاد (مش هيدخل في الخطة)</label>' +
+        '<label>ملاحظات (اختياري)<textarea name="notes" maxlength="400" placeholder="قاعة الامتحان، لينك التسليم...">' + esc(draft.notes || '') + '</textarea></label>' +
         (ui.errors.length ? '<div class="errors">' + ui.errors.map(function (e) { return '<span>• ' + esc(e) + '</span>'; }).join('') + '</div>' : '') +
         '<div class="row-2">' +
           '<button class="btn" type="button" data-action="save-item">حفظ الموعد</button>' +
@@ -257,7 +260,7 @@
     return '<section class="hero">' +
         '<div class="hero-row"><h1>المواعيد</h1>' +
           '<button class="btn small" data-action="open-form">+ موعد</button></div>' +
-        '<p class="muted">' + C.plural(state.items.length, ['موعد مسجل', 'موعدين مسجلين', 'مواعيد مسجلة', 'موعد مسجل']) + ' · ' + C.openItems(state.items).length + ' مفتوح</p>' +
+        '<p class="muted">مسجل: ' + state.items.length + ' · مفتوح: ' + C.openItems(state.items).length + '</p>' +
       '</section>' +
       demoBanner() +
       (ui.form ? '<section class="section">' + itemForm() + '</section>' : '') +
@@ -267,7 +270,9 @@
         }).join('') + '</div>' +
         '<div style="margin:10px 0">' + courseFilter + '</div>' +
         (list.length ? list.map(function (i) { return itemCard(i, now); }).join('')
-          : '<div class="card empty">مفيش مواعيد في الفلتر ده.</div>') +
+          : '<div class="card empty">' + (state.items.length
+              ? 'مفيش مواعيد في الفلتر ده.'
+              : 'لسه مفيش مواعيد. اضغط «+ موعد» وضيف أول واحد.') + '</div>') +
       '</section>';
   }
 
@@ -283,7 +288,8 @@
           : (plan.blocks.length
               ? plan.blocks.map(planBlock).join('') +
                 '<p class="muted">إجمالي ' + C.durationLabel(plan.totalMinutes) + ' · ' + C.plural(plan.blocks.length, ['جلسة واحدة', 'جلستين', 'جلسات', 'جلسة']) +
-                (plan.unscheduled ? ' · ' + plan.unscheduled + ' موعد مش لاحق ياخد جلسة النهاردة' : '') + '</p>'
+                (plan.unscheduled ? ' · ' + plan.unscheduled + ' موعد مش لاحق ياخد جلسة النهاردة' : '') + '</p>' +
+                (plan.spareSlots > 0 ? '<p class="muted">فيه وقت فاضي كمان في الشباك — ضيف مواعيد تانية أو طوّل الجلسة من تحت.</p>' : '')
               : '<div class="card empty">' + (isEmpty()
                   ? 'لسه مفيش كورسات ولا مواعيد. ابدأ من تبويب الكورسات.'
                   : 'مفيش مواعيد في المدى القريب، فمفيش خطة.') + '</div>')) +
@@ -331,6 +337,13 @@
         '<div class="section-head"><h2>كورساتك</h2></div>' +
         '<div class="card">' + (rows || '<p class="empty">لسه مفيش كورسات.</p>') + '</div>' +
       '</section>' +
+      (state.courses.length && !state.items.length
+        ? '<section class="section"><div class="card" style="display:grid;gap:10px">' +
+            '<h2>الخطوة اللي بعدها</h2>' +
+            '<p class="muted">الكورسات اتسجلت. ضيف أول موعد (واجب أو كويز أو امتحان) وهتلاقي «خطة النهاردة» اتبنت لوحدها.</p>' +
+            '<button class="btn" data-action="open-form">ضيف أول موعد</button>' +
+          '</div></section>'
+        : '') +
       '<section class="section">' +
         '<div class="section-head"><h2>بياناتك</h2></div>' +
         '<div class="card" style="display:grid;gap:10px">' +
@@ -444,24 +457,32 @@
     var date = formValue(form, 'date');
     var time = formValue(form, 'time') || '23:59';
     var dueAt = new Date(date + 'T' + time);
-    var draft = {
+    var raw = {
       title: formValue(form, 'title'),
       courseId: formValue(form, 'courseId'),
       type: formValue(form, 'type'),
-      dueAt: noDue ? '' : (isNaN(dueAt.getTime()) ? '' : dueAt.toISOString()),
+      date: date,
+      time: time,
       noDue: noDue,
       notes: formValue(form, 'notes')
     };
-    var check = C.validateItem(draft, state.courses);
-    if (!check.ok) { ui.errors = check.errors; render(); return; }
+    var check = C.validateItem({
+      title: raw.title,
+      courseId: raw.courseId,
+      type: raw.type,
+      dueAt: noDue ? '' : (isNaN(dueAt.getTime()) ? '' : dueAt.toISOString()),
+      noDue: noDue
+    }, state.courses);
+    if (!check.ok) { ui.errors = check.errors; ui.draft = raw; render(); return; }
     ui.errors = [];
+    ui.draft = null;
     state.items.push({
       id: C.nextId(state.items, 'i'),
-      title: draft.title.trim(),
-      courseId: draft.courseId,
-      type: draft.type,
-      dueAt: draft.dueAt,
-      notes: draft.notes.trim(),
+      title: raw.title.trim(),
+      courseId: raw.courseId,
+      type: raw.type,
+      dueAt: noDue ? '' : dueAt.toISOString(),
+      notes: raw.notes.trim(),
       done: false,
       doneAt: null,
       createdAt: new Date().toISOString()
@@ -560,13 +581,36 @@
     if (action === 'tab') {
       ui.tab = id;
       ui.errors = [];
+      ui.draft = null;
       try { window.history.replaceState(null, '', '#' + id); } catch (err) { /* file:// */ }
       render();
       window.scrollTo(0, 0);
       return;
     }
-    if (action === 'open-form') { ui.tab = 'items'; ui.form = true; ui.errors = []; render(); return; }
-    if (action === 'close-form') { ui.form = false; ui.errors = []; render(); return; }
+    if (action === 'open-form') {
+      if (!state.courses.length) {
+        ui.tab = 'courses';
+        ui.form = false;
+        ui.errors = [];
+        ui.draft = null;
+        try { window.history.replaceState(null, '', '#courses'); } catch (err) { /* file:// */ }
+        render();
+        toast('ضيف كورس الأول، وبعدين تقدر تضيف مواعيد');
+        return;
+      }
+      if (ui.tab === 'items' && ui.form) {
+        var openForm = document.getElementById('item-form');
+        if (openForm) openForm.scrollIntoView({ block: 'start' });
+        return;
+      }
+      ui.tab = 'items';
+      ui.form = true;
+      ui.errors = [];
+      try { window.history.replaceState(null, '', '#items'); } catch (err) { /* file:// */ }
+      render();
+      return;
+    }
+    if (action === 'close-form') { ui.form = false; ui.errors = []; ui.draft = null; render(); return; }
     if (action === 'save-item') { saveItem(); return; }
     if (action === 'save-course') { saveCourse(); return; }
     if (action === 'save-settings') { saveSettings(); return; }
