@@ -39,6 +39,13 @@
     render();
   }
 
+  // A link that came from an imported file may carry any scheme, including
+  // javascript:. esc() escapes the characters but does not judge the scheme.
+  function safeHref(value) {
+    var url = String(value == null ? '' : value).trim();
+    return /^https?:\/\//i.test(url) ? url : '';
+  }
+
   function esc(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -370,7 +377,7 @@
                 '</div>' +
                 '<h3>' + esc(proj.name) + '</h3>' +
                 (proj.description ? '<p class="notes">' + esc(proj.description) + '</p>' : '') +
-                (proj.url ? '<p class="meta"><a href="' + esc(proj.url) + '" target="_blank" rel="noopener">' + esc(proj.url.replace('https://', '')) + '</a></p>' : '') +
+                (safeHref(proj.url) ? '<p class="meta"><a href="' + esc(safeHref(proj.url)) + '" target="_blank" rel="noopener">' + esc(safeHref(proj.url).replace('https://', '')) + '</a></p>' : '') +
               '</div>' +
             '</article>';
         }).join('')
@@ -381,7 +388,7 @@
           return '<div class="course-row">' +
               '<div><strong>' + esc(cert.name) + '</strong>' +
                 (cert.issuer ? '<p class="muted">' + esc(cert.issuer) + '</p>' : '') +
-                (cert.url ? '<p class="muted"><a href="' + esc(cert.url) + '" target="_blank" rel="noopener">' + esc(cert.url.replace('https://', '')) + '</a></p>' : '') +
+                (safeHref(cert.url) ? '<p class="muted"><a href="' + esc(safeHref(cert.url)) + '" target="_blank" rel="noopener">' + esc(safeHref(cert.url).replace('https://', '')) + '</a></p>' : '') +
               '</div>' +
             '</div>';
         }).join('') + '</div>'
