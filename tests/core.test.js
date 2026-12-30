@@ -89,13 +89,38 @@ test('الخطة اليومية بتملا الشباك الزمني وتلف ع
     item({ id: 'i2', type: 'assignment', dueAt: at(MORNING, 1, 23) })
   ];
   const plan = C.buildDailyPlan(items, MORNING, { startHour: 16, endHour: 22, sessionMinutes: 50, breakMinutes: 10 });
-  assert.equal(plan.blocks.length, 6);
+  assert.equal(plan.blocks.length, 4);
   assert.equal(plan.blocks[0].startLabel, '16:00');
   assert.equal(plan.blocks[0].endLabel, '16:50');
   assert.equal(plan.blocks[1].startLabel, '17:00');
-  assert.equal(plan.totalMinutes, 300);
+  assert.equal(plan.totalMinutes, 200);
   assert.equal(plan.blocks[0].itemId, plan.blocks[2].itemId);
   assert.notEqual(plan.blocks[0].itemId, plan.blocks[1].itemId);
+  assert.equal(plan.spareSlots, 2);
+});
+
+test('موعد واحد ماياخدش الشباك كله', () => {
+  const plan = C.buildDailyPlan([item({ dueAt: at(MORNING, 0, 23) })], MORNING, { startHour: 16, endHour: 22 });
+  assert.equal(plan.blocks.length, 2);
+  assert.equal(plan.blocks[0].itemId, plan.blocks[1].itemId);
+  assert.equal(plan.unscheduled, 0);
+  assert.equal(plan.spareSlots, 4);
+});
+
+test('عدد الجلسات لكل موعد قابل للتعديل', () => {
+  const items = [item({ id: 'i1' }), item({ id: 'i2' })];
+  const plan = C.buildDailyPlan(items, MORNING, { startHour: 16, endHour: 22, maxSessionsPerItem: 3 });
+  assert.equal(plan.blocks.length, 6);
+  assert.equal(plan.spareSlots, 0);
+});
+
+test('مواعيد أكتر من الشباك: اللي ماوصلوش جلسة بيتحسبوا', () => {
+  const items = [];
+  for (let k = 1; k <= 7; k++) items.push(item({ id: 'i' + k, dueAt: at(MORNING, 1, 12) }));
+  const plan = C.buildDailyPlan(items, MORNING, { startHour: 16, endHour: 22, maxSessionsPerItem: 1 });
+  assert.equal(plan.blocks.length, 6);
+  assert.equal(plan.unscheduled, 1);
+  assert.equal(plan.spareSlots, 0);
 });
 
 test('الخطة بتبدأ من الوقت الحالي لو الشباك بدأ قبله', () => {
