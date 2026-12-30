@@ -82,13 +82,13 @@ p { margin: 0; }
   font-weight: 700;
 }
 
-.stats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 
 .stat {
   background: var(--surface-2);
   border-radius: 12px;
-  padding: 8px 12px;
-  min-width: 84px;
+  padding: 8px 10px;
+  min-width: 0;
 }
 .stat b { display: block; font-size: 1.15rem; }
 .stat span { color: var(--muted); font-size: .78rem; }
@@ -256,6 +256,9 @@ textarea { min-height: 72px; resize: vertical; }
   .row-2 { grid-template-columns: 1fr; }
   .item { flex-direction: column; }
   .item-actions { flex-direction: row; width: 100%; }
+  .stat { padding: 6px 8px; }
+  .stat b { font-size: 1.05rem; }
+  .stat span { font-size: .72rem; }
 }
 
 .check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
