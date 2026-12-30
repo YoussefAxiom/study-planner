@@ -66,7 +66,7 @@ test('الـservice worker موجود ومسجّل وكل ملفاته موجو�
   const sw = read('sw.js');
   assert.match(sw, /addEventListener\('install'/);
   assert.match(sw, /addEventListener\('fetch'/);
-  assert.match(sw, /var CACHE = 'khatty-v1'/);
+  assert.match(sw, /var CACHE = 'khatty-v\d+'/);
 
   const shell = [...sw.matchAll(/'(\.[^']*)'/g)].map((m) => m[1]).filter((e) => e.startsWith('./'));
   assert.ok(shell.length >= 6);
