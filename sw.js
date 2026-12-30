@@ -1,5 +1,5 @@
 /* خطّتي — Service Worker: بيخزّن الصفحة وملفاتها عشان تفتح من غير إنترنت بعد أول زيارة */
-var CACHE = 'khatty-v1';
+var CACHE = 'khatty-v2';
 var SHELL = [
   './',
   './index.html',
