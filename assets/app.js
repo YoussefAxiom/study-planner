@@ -3,6 +3,7 @@
   'use strict';
 
   var C = window.PlannerCore;
+  var safeHref = C.safeHref;
   var STORAGE_KEY = 'khatty.state.v1';
 
   var TABS = ['today', 'items', 'plan', 'courses', 'profile'];
@@ -37,13 +38,6 @@
   function commit() {
     persist(state);
     render();
-  }
-
-  // A link that came from an imported file may carry any scheme, including
-  // javascript:. esc() escapes the characters but does not judge the scheme.
-  function safeHref(value) {
-    var url = String(value == null ? '' : value).trim();
-    return /^https?:\/\//i.test(url) ? url : '';
   }
 
   function esc(value) {

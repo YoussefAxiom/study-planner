@@ -354,3 +354,24 @@ test('مفيش تنبيه لعنصر متأخر أكتر من ساعة أو بع
   assert.equal(late.length, 1);
   assert.equal(late[0].text, 'فات ميعاده');
 });
+
+test('safeHref يرفض أي رابط مش http(s) — اللي جاي من ملف مستورد', () => {
+  // السكيمات اللي المفروض تترفض كلها
+  assert.equal(C.safeHref('javascript:alert(1)'), '');
+  assert.equal(C.safeHref('JavaScript:alert(1)'), '');
+  assert.equal(C.safeHref('  javascript:alert(1)  '), '');
+  assert.equal(C.safeHref('data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='), '');
+  assert.equal(C.safeHref('vbscript:msgbox(1)'), '');
+  assert.equal(C.safeHref('file:///etc/passwd'), '');
+  assert.equal(C.safeHref('example.com'), '');
+  assert.equal(C.safeHref('//example.com'), '');
+  assert.equal(C.safeHref(''), '');
+  assert.equal(C.safeHref(null), '');
+  assert.equal(C.safeHref(undefined), '');
+
+  // والمسموح
+  assert.equal(C.safeHref('https://example.com/x'), 'https://example.com/x');
+  assert.equal(C.safeHref('http://example.com'), 'http://example.com');
+  assert.equal(C.safeHref('HTTPS://Example.com'), 'HTTPS://Example.com');
+  assert.equal(C.safeHref(' https://example.com/x '), 'https://example.com/x');
+});

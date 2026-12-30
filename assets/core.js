@@ -6,6 +6,13 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  // رابط جاي من ملف مستورد ممكن يكون أي scheme، منها javascript: — و esc()
+  // بتهرّب الحروف بس مابتحددش الـ scheme، فالمسموح هنا http و https بس.
+  function safeHref(value) {
+    var url = String(value == null ? '' : value).trim();
+    return /^https?:\/\//i.test(url) ? url : '';
+  }
+
   var MINUTE = 60 * 1000;
   var HOUR = 60 * MINUTE;
   var DAY = 24 * HOUR;
@@ -522,6 +529,7 @@
     reminderFor: reminderFor,
     dueReminders: dueReminders,
     runReminders: runReminders,
+    safeHref: safeHref,
     nextId: nextId,
     normalizeProfile: normalizeProfile,
     defaultSettings: defaultSettings,
