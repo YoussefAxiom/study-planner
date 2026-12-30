@@ -1,6 +1,6 @@
 {
   "name": "khatty-study-planner",
-  "version": "0.1.0",
+  "version": "0.1.6",
   "private": true,
   "description": "خطّتي — أداة ويب عربية لطلبة الكليات المصرية لتنظيم مواعيد الدراسة والواجبات والامتحانات",
   "scripts": {
